@@ -1,0 +1,34 @@
+{
+  "shelves": [
+    {
+      "name": "Donna's Shelf",
+      "color": "#ff5a4e",
+      "games": [
+        {
+          "title": "Kabrick",
+          "path": "kabrick/",
+          "blurb": "Break every wall the Mason built. Then meet the Mason.",
+          "color": "#ff5a4e",
+          "orientation": "portrait"
+        },
+        {
+          "title": "Delve",
+          "path": "delve/",
+          "blurb": "Grab the gold, dig traps for the Wardens, climb out alive.",
+          "color": "#f2b632",
+          "orientation": "landscape"
+        }
+      ]
+    },
+    {
+      "name": "Patrick's Shelf",
+      "color": "#4ea8ff",
+      "games": []
+    },
+    {
+      "name": "David's Shelf",
+      "color": "#5ad17a",
+      "games": []
+    }
+  ]
+}

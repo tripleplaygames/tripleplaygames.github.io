@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a0e1a">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Delve</title>
+<style>
+  html,body{margin:0;height:100%;background:#0a0e1a;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+  canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+  #ui{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,9,18,.82);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#e8ecf6;z-index:5}
+  #ui.on{display:flex}
+  .card{max-width:min(560px,92vw);max-height:92vh;overflow:auto;text-align:center;padding:18px 22px}
+  h1{font-size:clamp(40px,9vh,72px);margin:0;letter-spacing:.16em;font-weight:900;background:linear-gradient(#ffe37a,#e0a21a);-webkit-background-clip:text;background-clip:text;color:transparent}
+  h2{margin:0 0 6px;font-size:26px;color:#ffd23f}
+  .sub{color:#8fa0c2;margin:2px 0 16px;letter-spacing:.2em;font-size:13px;text-transform:uppercase}
+  .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:8px 0}
+  button{font:inherit;font-weight:700;font-size:18px;color:#0a0e1a;background:#ffd23f;border:0;border-radius:12px;padding:12px 22px;min-width:150px;box-shadow:0 3px 0 #a8801a}
+  button:active{transform:translateY(2px);box-shadow:0 1px 0 #a8801a}
+  button.alt{background:#2b3550;color:#e8ecf6;box-shadow:0 3px 0 #161c2c}
+  button.lv{min-width:0;width:64px;height:58px;padding:4px;font-size:20px;line-height:1.05}
+  button.lv small{display:block;font-size:10px;font-weight:600;opacity:.75}
+  button:disabled{opacity:.3}
+  p{line-height:1.45;color:#c7d0e4;margin:8px 0}
+  .muted{color:#7d8aa8;font-size:13px}
+  .help{text-align:left;font-size:15px}
+  .help b{color:#ffd23f}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui"><div class="card" id="card"></div></div>
+<script>
+const LEVELS = [{"name": "First Light", "hint": "Collect every gold bar. When the last one is yours, a ladder appears — climb it off the top of the screen.", "map": ["..........S.............", "..........S.............", "..........S.............", "..........S.............", "..$.......S........$....", "####H#################H#", "....H.................H.", "....H.................H.", "....H....$......$.....H.", "###########H############", "...........H............", "...........H............", ".P.........H.....$......", "########################"]}, {"name": "Hand over Hand", "hint": "Hang from ropes to cross gaps; press ▼ to let go. That red figure is a Warden. Don’t let him touch you.", "map": ["............S...........", "............S...........", "............S...........", "............S...........", ".H---~--..$.S.$.------H.", ".H......########......H.", ".H....................H.", ".H....................H.", ".H.....-----~----..$.EH.", "###H###..........###H###", "...H................H...", "...H................H...", ".P.H.....$..........H.$.", "########################"]}, {"name": "Spade Work", "hint": "The ⛏ buttons dig the brick diagonally below you, left or right. Gold is buried in the crust: dig in, then dig out through the bottom. Holes refill — don’t be in one.", "map": [".............S..........", ".............S..........", ".............S..........", ".............S..........", "......$....$.S..........", "...#H##########.........", "....H...................", "....H...................", ".P..H.............$.....", "#####################H##", "#######$.######.$####H##", "====################=H==", "...$........$........H..", "########################"]}, {"name": "Company", "hint": "Dig a hole in a Warden’s path. He’ll fall in, drop any gold he’s carrying, and you can run across his head.", "map": ["...................S....", "...................S....", "...................S....", "...................S....", "....E$.........$..ES....", "....#######H########....", "...........H............", "...........H............", "......$....H....$.......", "##H##################H##", "..H..................H..", "..H..................H..", "$.H........P.$.......H.$", "########################"]}, {"name": "Rope Bridges", "hint": "", "map": ["...........S............", "...........S............", "...........S............", "...........S............", "$....--~--.S.E-----...E$", "##H##.....##H#.....##H##", "..H.........H........H..", "..H.........H........H..", "E.H.$-----.$H.--~--$.H..", "##H##.....##H#.....##H##", "..H.........H........H..", "..H.........H........H..", "..H....$.P..H...$....H..", "########################"]}, {"name": "The Vault", "hint": "Grey stone can’t be dug. Look for brick lids.", "map": ["...........S............", "...........S............", "........$..S...$........", "......H##########H......", "......H..........H......", "......H..........H......", "...E..H..........H..E...", "#H##########H#########H#", ".H..=...=...H..=...=..H.", ".H$.=.$.=..$H..=.$.=.$H.", "#H####################H#", ".H....................H.", ".H....$....P..$..$....H.", "########################"]}, {"name": "False Floors", "hint": "Some bricks aren’t what they seem.", "map": ["..S.....................", "..S.....................", "..S.....H......H........", "..S.....H------H........", "$.S...E.H..$...H.E.....$", "####H#####X#X######H####", "....H..............H....", "....H..............H....", "....H..$...E....$..H....", "#H#####X########X#####H#", ".H....................H.", ".H....................H.", ".H..$......$P......$..H.", "########################"]}, {"name": "Ladderworks", "hint": "", "map": ["................S.......", "................S.......", "................S.......", "...$....$....E..S...$...", "#H#########..#########H#", ".H....................H.", ".H..E......$.......E..H.", "#H###..##H####H##..###H#", ".H.......H....H.......H.", ".H....$..H....H..$....HE", "###H#######..#######H###", "...H................H...", "$..H....P..$........H..$", "########################"]}, {"name": "Undermine", "hint": "The only way down is through.", "map": ["............S...........", "............S...........", "............S...........", "..P$......$.S...E.....H.", "======################H#", ".....................=H.", "....$.....E....$.....=H.", "################=====#H#", ".....................=H.", "....E....$........$..=H.", "========##############H#", "......................H.", "...$..........$.......H.", "########################"]}, {"name": "Crossfire", "hint": "", "map": ["...............S........", "..........E$.$.S........", "........H#######........", "........H...............", ".$..E...H....E........$.", "##H##..##H####H##..##H##", "..H......H....H......H..", "..H......H....H......H..", "..H.$....H--~-H....$EH..", "######H###....###H######", "......H..........H......", "......H..........H......", "$.....H.P..$.....H.....$", "########################"]}, {"name": "Pillars", "hint": "", "map": ["......................S.", "......................S.", ".---H-~----------~-H--S.", "....H.=..........=.H..S.", "....H.=..........=.H..S.", ".$..H.=..$E...$..=.HE.S$", "##H###=#####H####=###H##", "..H...=.....H....=...H..", "..H...=.....H....=...H..", ".EH...=.$...H.E..=...H..", "###H###.####H###.###H###", "...H........H.......H...", "$..H.....P$.H.......H..$", "########################"]}, {"name": "The Deep Vault", "hint": "The last vault. Everything you’ve learned.", "map": [".......................S", "....H---~------~---H...S", "....H..............H...S", "..$.H.E...E...E....H.$.S", "..H##################H.S", "..H..................H.S", "..HE....$......$....EH.S", "#####H############H#####", ".....H...=....=...H.....", "...$.H...=.$$.=...H.$...", "#H###====######====###H#", ".H....................H.", "$H....P....$..........H$", "########################"]}];
+// ===== CORE (pure logic, no DOM) =====
+const COLS = 24, ROWS = 14;
+const EMPTY = 0, BRICK = 1, STONE = 2, LADDER = 3, ROPE = 4, TRAP = 5, HIDDEN = 6;
+const CH = { '.': EMPTY, '#': BRICK, '=': STONE, 'H': LADDER, '-': ROPE, 'X': TRAP, 'S': HIDDEN, '$': EMPTY, '~': ROPE, 'P': EMPTY, 'E': EMPTY };
+
+const TUNE = {
+  walk: 5.0, climb: 4.3, fall: 8.5,
+  gWalk: 3.2, gClimb: 2.8, gFall: 8.0,
+  dig: 0.24, holeOpen: 6.5, holeClose: 0.55, trap: 2.2, respawn: 1.6,
+};
+
+function parseLevel(def) {
+  const tiles = new Uint8Array(COLS * ROWS), gold = new Uint8Array(COLS * ROWS);
+  let player = { x: 0, y: ROWS - 2 }; const guards = [];
+  for (let y = 0; y < ROWS; y++) {
+    const row = def.map[y] || '';
+    for (let x = 0; x < COLS; x++) {
+      const c = row[x] || '.', i = y * COLS + x;
+      tiles[i] = CH[c] ?? EMPTY;
+      if (c === '$' || c === '~') gold[i] = 1;
+      if (c === 'P') player = { x, y };
+      if (c === 'E') guards.push({ x, y });
+    }
+  }
+  return { name: def.name, hint: def.hint || '', tiles, gold, player, guards };
+}
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- static reachability (solver model) ----------
+// A state is (x, y, inHole): inHole means the tile (x,y) is a brick we dug and fell into.
+function staticNeighbors(lv, x, y, inHole, revealed, goldAt, out) {
+  out.length = 0;
+  const T = (tx, ty) => (tx < 0 || tx >= COLS || ty < 0 || ty >= ROWS) ? STONE : lv.tiles[ty * COLS + tx];
+  const solid = (tx, ty) => { if (inHole && tx === x && ty === y) return false; const t = T(tx, ty); return t === BRICK || t === STONE; };
+  const ladder = (tx, ty) => { const t = T(tx, ty); return t === LADDER || (revealed && t === HIDDEN); };
+  const t0 = T(x, y);
+  const sup = y >= ROWS - 1 || ladder(x, y) || t0 === ROPE || solid(x, y + 1) || ladder(x, y + 1);
+  if (!sup) { out.push(x, y + 1, 0); return; }
+  if (!solid(x - 1, y)) out.push(x - 1, y, 0);
+  if (!solid(x + 1, y)) out.push(x + 1, y, 0);
+  if (ladder(x, y) && y > 0 && !solid(x, y - 1)) out.push(x, y - 1, 0);
+  if (y < ROWS - 1 && !solid(x, y + 1)) out.push(x, y + 1, 0);
+  for (const d of [-1, 1]) {
+    const tx = x + d;
+    if (y + 1 < ROWS && T(tx, y + 1) === BRICK && !solid(tx, y) && !ladder(tx, y) && !goldAt(tx, y)) out.push(tx, y + 1, 1);
+  }
+}
+
+function reachSet(lv, sx, sy, revealed, goldAt) {
+  const seen = new Uint8Array(COLS * ROWS * 2), q = [sx, sy, 0], nb = [];
+  seen[(sy * COLS + sx) * 2] = 1;
+  for (let qi = 0; qi < q.length; qi += 3) {
+    staticNeighbors(lv, q[qi], q[qi + 1], q[qi + 2], revealed, goldAt, nb);
+    for (let k = 0; k < nb.length; k += 3) {
+      const key = (nb[k + 1] * COLS + nb[k]) * 2 + nb[k + 2];
+      if (!seen[key]) { seen[key] = 1; q.push(nb[k], nb[k + 1], nb[k + 2]); }
+    }
+  }
+  return seen;
+}
+const seenAt = (S, x, y) => S[(y * COLS + x) * 2] || S[(y * COLS + x) * 2 + 1];
+
+// Fast check used by the endless generator: every gold reachable and returnable; exit reachable.
+function validateLevel(lv) {
+  const goldAt = (x, y) => lv.gold[y * COLS + x] === 1;
+  const { x: px, y: py } = lv.player;
+  const R = reachSet(lv, px, py, false, goldAt);
+  let n = 0;
+  for (let i = 0; i < COLS * ROWS; i++) if (lv.gold[i]) {
+    n++;
+    const gx = i % COLS, gy = (i / COLS) | 0;
+    if (!seenAt(R, gx, gy)) return false;
+    if (!seenAt(reachSet(lv, gx, gy, false, goldAt), px, py)) return false;
+  }
+  if (!n) return false;
+  const E = reachSet(lv, px, py, true, () => false);
+  for (let x = 0; x < COLS; x++) if (seenAt(E, x, 0)) return true;
+  return false;
+}
+
+// ---------- endless generator ----------
+function generateLevel(seed, depth) {
+  const R = mulberry32(seed * 7919 + depth * 104729 + 13);
+  const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const m = Array.from({ length: ROWS }, () => Array(COLS).fill('.'));
+    const stoneP = Math.min(0.12 + depth * 0.015, 0.3);
+    for (let x = 0; x < COLS; x++) m[13][x] = '#';
+    if (R() < 0.5) { const a = ri(0, 16), l = ri(3, 7); for (let x = a; x < Math.min(COLS, a + l); x++) m[13][x] = '='; }
+    const plats = []; let r = 13;
+    while (true) { r -= ri(3, 4); if (r < 3) break; plats.push(r); }
+    for (const pr of plats) {
+      let x = R() < 0.3 ? ri(1, 3) : 0;
+      while (x < COLS) {
+        const len = ri(4, 11), st = R() < stoneP;
+        for (let k = 0; k < len && x < COLS; k++) m[pr][x++] = st ? '=' : '#';
+        x += R() < 0.75 ? ri(1, 3) : 0;
+      }
+      if (depth >= 3 && R() < 0.35) {
+        const c = ri(2, COLS - 3);
+        if (m[pr][c] === '#' && m[pr][c - 1] !== '.' && m[pr][c + 1] !== '.') m[pr][c] = 'X';
+      }
+    }
+    const tiers = [13, ...plats];
+    for (let i = 0; i < tiers.length - 1; i++) {
+      const lo = tiers[i], up = tiers[i + 1], n = ri(2, 3); let placed = 0;
+      for (let tries = 0; tries < 30 && placed < n; tries++) {
+        const c = ri(0, COLS - 1);
+        if (m[lo][c] === '.' && lo !== 13) continue;
+        let ok = true;
+        for (let y = up; y < lo; y++) if (m[y][c] === 'H' || (y > up && m[y][c] !== '.')) ok = false;
+        if (m[up][c] === '.' ) ok = ok && R() < 0.3;
+        if (c > 0 && m[up][c - 1] === 'H' || c < COLS - 1 && m[up][c + 1] === 'H') ok = false;
+        if (!ok) continue;
+        for (let y = up; y < lo; y++) m[y][c] = 'H';
+        placed++;
+      }
+    }
+    // ropes over gaps
+    for (const pr of plats) {
+      let x = 0;
+      while (x < COLS) {
+        if (m[pr][x] === '.') {
+          let e = x; while (e < COLS && m[pr][e] === '.') e++;
+          if (R() < 0.55 && x > 0 && e < COLS) for (let k = x; k < e; k++) if (m[pr - 1][k] === '.') m[pr - 1][k] = '-';
+          x = e;
+        } else x++;
+      }
+    }
+    // a free-hanging rope or two
+    for (let k = 0; k < ri(0, 2); k++) {
+      const i = ri(0, tiers.length - 2), y = tiers[i] - 2, a = ri(0, 14), l = ri(4, 9);
+      if (y <= tiers[i + 1]) continue;
+      for (let x = a; x < Math.min(COLS, a + l); x++) if (m[y][x] === '.' && m[y + 1][x] === '.') m[y][x] = '-';
+    }
+    const top = plats[plats.length - 1], ts = top - 1;
+    const cand = [];
+    for (let c = 0; c < COLS; c++) {
+      if (m[top][c] !== '#' && m[top][c] !== '=') continue;
+      let ok = true; for (let y = 0; y <= ts; y++) if (m[y][c] !== '.') ok = false;
+      if (ok) cand.push(c);
+    }
+    if (!cand.length) continue;
+    const ec = cand[ri(0, cand.length - 1)];
+    for (let y = 0; y <= ts; y++) m[y][ec] = 'S';
+    const starts = []; for (let x = 0; x < COLS; x++) if (m[12][x] === '.') starts.push(x);
+    if (!starts.length) continue;
+    const px = starts[ri(0, starts.length - 1)];
+    const def = { name: 'Depth ' + depth, hint: '', map: m.map(r => r.join('')) };
+    const lv = parseLevel(def); lv.player = { x: px, y: 12 };
+    const R0 = reachSet(lv, px, 12, false, () => false);
+    const spots = [];
+    for (let y = 1; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      const t = lv.tiles[y * COLS + x];
+      if ((t !== EMPTY && t !== ROPE) || !R0[(y * COLS + x) * 2] || (x === px && y === 12)) continue;
+      const below = y >= ROWS - 1 ? STONE : lv.tiles[(y + 1) * COLS + x];
+      if (t === EMPTY && below !== BRICK && below !== STONE && below !== LADDER) continue;
+      spots.push([x, y]);
+    }
+    const back = spots.filter(([x, y]) => seenAt(reachSet(lv, x, y, false, () => false), px, 12));
+    const nGold = Math.min(5 + Math.floor(depth / 2), 12);
+    if (back.length < nGold + 8) continue;
+    for (let i = back.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [back[i], back[j]] = [back[j], back[i]]; }
+    const used = new Set(), golds = [];
+    for (const [x, y] of back) { if (golds.length >= nGold) break; const k = y * COLS + x; if (used.has(k) || used.has(k - 1) || used.has(k + 1)) continue; used.add(k); golds.push([x, y]); }
+    const nG = Math.min(6, 1 + Math.floor(depth * 0.55));
+    const gpos = [];
+    for (const [x, y] of back) {
+      if (gpos.length >= nG) break;
+      const k = y * COLS + x; if (used.has(k)) continue;
+      if (Math.abs(x - px) + Math.abs(y - 12) < 10 || lv.tiles[k] !== EMPTY) continue;
+      used.add(k); gpos.push([x, y]);
+    }
+    if (gpos.length < nG) continue;
+    const mm = m.map(r => r.slice());
+    for (const [x, y] of golds) mm[y][x] = mm[y][x] === '-' ? '~' : '$';
+    for (const [x, y] of gpos) mm[y][x] = 'E';
+    mm[12][px] = 'P';
+    def.map = mm.map(r => r.join(''));
+    if (validateLevel(parseLevel(def))) return def;
+  }
+  return null;
+}
+
+// ---------- live game ----------
+function newGame(def, opts = {}) {
+  const lv = parseLevel(def);
+  const g = {
+    def, lv, tiles: lv.tiles.slice(), gold: lv.gold.slice(), holes: new Map(),
+    revealed: false, revealT: 0, time: 0, events: [], rng: mulberry32(opts.seed || 1),
+    guardBoost: opts.guardBoost || 0, phase: 'ready', phaseT: 0, scoreGain: 0,
+  };
+  g.player = mkEnt(lv.player.x, lv.player.y, 'player');
+  g.guards = lv.guards.map(p => mkEnt(p.x, p.y, 'guard'));
+  g.goldTotal = 0; for (const v of g.gold) g.goldTotal += v;
+  g.reach = reachSet(lv, lv.player.x, lv.player.y, false, () => false);
+  return g;
+}
+function mkEnt(x, y, kind) {
+  return { kind, fx: x, fy: y, tx: x, ty: y, p: 1, moving: false, mode: 'stand', speed: 0, face: 1, anim: 0,
+    dead: false, trapped: false, trapT: 0, carry: false, carryT: 0, escapeDir: 0, digT: 0, digDir: 0, digQ: 0, digQT: 0,
+    waitT: 0, waitN: 0, respawnT: 0, spawnT: 0, sx: x, sy: y };
+}
+const posX = e => e.fx + (e.tx - e.fx) * e.p;
+const posY = e => e.fy + (e.ty - e.fy) * e.p;
+const occX = e => e.p < 0.5 ? e.fx : e.tx;
+const occY = e => e.p < 0.5 ? e.fy : e.ty;
+
+function tileT(g, x, y) { return (x < 0 || x >= COLS || y < 0 || y >= ROWS) ? STONE : g.tiles[y * COLS + x]; }
+function holeAt(g, x, y) { return (x < 0 || x >= COLS || y < 0 || y >= ROWS) ? null : g.holes.get(y * COLS + x) || null; }
+function solid(g, x, y) {
+  const t = tileT(g, x, y);
+  if (t === STONE) return true;
+  if (t === BRICK) { const h = holeAt(g, x, y); return !(h && h.state === 'open'); }
+  return false;
+}
+function isLadder(g, x, y) { const t = tileT(g, x, y); return t === LADDER || (t === HIDDEN && g.revealed); }
+function goldAt(g, x, y) { return x >= 0 && x < COLS && y >= 0 && y < ROWS && g.gold[y * COLS + x] === 1; }
+function guardAt(g, x, y, self, onlyStill) {
+  for (const o of g.guards) {
+    if (o === self || o.dead || o.spawnT > 0) continue;
+    if (onlyStill && o.mode === 'fall' && !o.trapped) continue;
+    if (occX(o) === x && occY(o) === y) return o;
+  }
+  return null;
+}
+function guardClaims(g, x, y, self) {
+  for (const o of g.guards) {
+    if (o === self || o.dead) continue;
+    if ((occX(o) === x && occY(o) === y) || (o.moving && o.tx === x && o.ty === y)) return true;
+  }
+  return false;
+}
+function supported(g, x, y, self) {
+  if (y >= ROWS - 1) return true;
+  if (isLadder(g, x, y) || tileT(g, x, y) === ROPE) return true;
+  if (solid(g, x, y + 1) || isLadder(g, x, y + 1)) return true;
+  return !!guardAt(g, x, y + 1, self, true);
+}
+function startMove(e, nx, ny, mode, speed) {
+  e.fx = e.tx; e.fy = e.ty; e.tx = nx; e.ty = ny; e.p = 0; e.moving = true; e.mode = mode; e.speed = speed;
+  if (nx !== e.fx) e.face = nx > e.fx ? 1 : -1;
+}
+function emit(g, type, x, y, extra) { g.events.push(Object.assign({ type, x, y }, extra || {})); }
+function goldLeft(g) { let n = 0; for (const v of g.gold) n += v; for (const o of g.guards) if (o.carry) n++; return n; }
+
+function step(g, dt, input) {
+  if (g.phase === 'ready') {
+    if (input.any) g.phase = 'play'; else { updateHolesOnly(g, 0); return; }
+  }
+  if (g.phase === 'dying' || g.phase === 'won') { g.phaseT -= dt; g.time += 0; tickParticlesTime(g, dt); return; }
+  if (g.phase !== 'play') return;
+  g.time += dt;
+  if (g.revealed) g.revealT += dt;
+  updateHoles(g, dt);
+  updatePlayer(g, g.player, dt, input);
+  for (const e of g.guards) updateGuard(g, e, dt);
+  if (g.phase === 'play') checkCollisions(g);
+}
+function tickParticlesTime() {}
+function updateHolesOnly() {}
+
+function updateHoles(g, dt) {
+  for (const [i, h] of g.holes) {
+    h.t -= dt;
+    if (h.t > 0) continue;
+    if (h.state === 'dig') { h.state = 'open'; h.t = TUNE.holeOpen; h.dur = TUNE.holeOpen; }
+    else if (h.state === 'open') { h.state = 'close'; h.t = TUNE.holeClose; h.dur = TUNE.holeClose; }
+    else {
+      g.holes.delete(i);
+      const x = i % COLS, y = (i / COLS) | 0;
+      const p = g.player;
+      if (occX(p) === x && occY(p) === y) killPlayer(g, 'buried');
+      for (const o of g.guards) if (!o.dead && occX(o) === x && occY(o) === y) killGuard(g, o);
+    }
+  }
+}
+
+function killPlayer(g, why) {
+  if (g.phase !== 'play') return;
+  g.phase = 'dying'; g.phaseT = 1.6; g.deathWhy = why;
+  emit(g, 'die', posX(g.player), posY(g.player));
+}
+function killGuard(g, o) {
+  const x = occX(o), y = occY(o);
+  if (o.carry) { o.carry = false; placeGoldNear(g, x, y - 1); }
+  o.dead = true; o.trapped = false; o.moving = false; o.respawnT = TUNE.respawn;
+  g.scoreGain += 200; emit(g, 'gkill', x, y);
+}
+function placeGoldNear(g, x, y) {
+  for (let r = 0; r < 8; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    const nx = x + dx, ny = y + dy;
+    if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
+    if (tileT(g, nx, ny) !== EMPTY || goldAt(g, nx, ny) || holeAt(g, nx, ny)) continue;
+    if (!g.reach[(ny * COLS + nx) * 2]) continue;
+    if (!(ny >= ROWS - 1 || solid(g, nx, ny + 1) || isLadder(g, nx, ny + 1))) continue;
+    g.gold[ny * COLS + nx] = 1; return true;
+  }
+  return false;
+}
+
+function playerDirs(input) { return input.dirs || []; }
+
+function updatePlayer(g, e, dt, input) {
+  if (input.dig) { e.digQ = input.dig; e.digQT = 0.4; }
+  if (e.digQT > 0) e.digQT -= dt; else e.digQ = 0;
+  if (e.digT > 0) { e.digT -= dt; e.mode = 'dig'; if (e.digT > 0) return; e.mode = 'stand'; }
+  const dirs = playerDirs(input);
+  if (e.moving && (e.mode === 'walk' || e.mode === 'climb') && dirs.length) {
+    const mdx = e.tx - e.fx, mdy = e.ty - e.fy, [dx, dy] = dirs[0];
+    if ((mdx && dx === -mdx) || (mdy && dy === -mdy && isLadder(g, e.fx, e.fy) && (mdy > 0 || isLadder(g, e.tx, e.ty)))) {
+      [e.fx, e.tx] = [e.tx, e.fx]; [e.fy, e.ty] = [e.ty, e.fy]; e.p = 1 - e.p; if (mdx) e.face = -e.face;
+    }
+  }
+  let rem = dt;
+  for (let k = 0; k < 4 && rem > 0; k++) {
+    if (!e.moving) { choosePlayer(g, e, dirs); if (!e.moving) break; }
+    const need = (1 - e.p) / e.speed;
+    if (need <= rem) { e.p = 1; rem -= need; e.anim += need * e.speed; arrivePlayer(g, e); if (g.phase !== 'play' || e.digT > 0) break; }
+    else { e.p += e.speed * rem; e.anim += e.speed * rem; rem = 0; }
+  }
+}
+function choosePlayer(g, e, dirs) {
+  const x = e.tx, y = e.ty;
+  if (!supported(g, x, y, e)) { startMove(e, x, y + 1, 'fall', TUNE.fall); return; }
+  if (e.digQ) { const d = e.digQ; e.digQ = 0; e.digQT = 0; if (tryDig(g, e, d)) return; }
+  for (const [dx, dy] of dirs) {
+    if (dx) { if (!solid(g, x + dx, y)) { startMove(e, x + dx, y, 'walk', TUNE.walk); return; } }
+    else if (dy < 0) { if (isLadder(g, x, y) && y > 0 && !solid(g, x, y - 1)) { startMove(e, x, y - 1, 'climb', TUNE.climb); return; } }
+    else if (dy > 0) {
+      if (y < ROWS - 1 && !solid(g, x, y + 1) && !guardAt(g, x, y + 1, null, true)) {
+        const cl = isLadder(g, x, y + 1) || isLadder(g, x, y);
+        startMove(e, x, y + 1, cl ? 'climb' : 'fall', cl ? TUNE.climb : TUNE.fall); return;
+      }
+    }
+  }
+  e.moving = false; e.fx = e.tx; e.fy = e.ty; e.p = 1;
+  e.mode = isLadder(g, x, y) ? 'ladder' : tileT(g, x, y) === ROPE ? 'hang' : 'stand';
+}
+function tryDig(g, e, d) {
+  const x = e.tx, y = e.ty, tx = x + d, ty = y + 1;
+  e.face = d;
+  if (ty >= ROWS || tileT(g, tx, ty) !== BRICK || holeAt(g, tx, ty)) return false;
+  if (solid(g, tx, y) || isLadder(g, tx, y) || goldAt(g, tx, y)) return false;
+  if (guardAt(g, tx, y, null) || guardAt(g, tx, ty, null)) return false;
+  g.holes.set(ty * COLS + tx, { state: 'dig', t: TUNE.dig, dur: TUNE.dig });
+  e.digT = TUNE.dig; e.digDir = d; e.mode = 'dig'; e.moving = false;
+  emit(g, 'dig', tx, ty);
+  return true;
+}
+function arrivePlayer(g, e) {
+  e.moving = false; e.fx = e.tx; e.fy = e.ty; e.p = 1;
+  const x = e.tx, y = e.ty, i = y * COLS + x;
+  if (g.gold[i]) {
+    g.gold[i] = 0; g.scoreGain += 100;
+    const left = goldLeft(g);
+    emit(g, 'gold', x, y, { n: g.goldTotal - left });
+    if (left === 0 && !g.revealed) { g.revealed = true; g.revealT = 0; emit(g, 'reveal', x, y); }
+  }
+  if (g.revealed && y === 0 && goldLeft(g) === 0) {
+    g.phase = 'won'; g.phaseT = 2.2; emit(g, 'win', x, y);
+  }
+}
+
+// ---------- guards ----------
+function gSpeed(g, base) { return base * (1 + g.guardBoost); }
+function updateGuard(g, e, dt) {
+  if (e.dead) {
+    e.respawnT -= dt;
+    if (e.respawnT <= 0) respawnGuard(g, e);
+    return;
+  }
+  if (e.spawnT > 0) { e.spawnT -= dt; return; }
+  if (e.carry) e.carryT -= dt;
+  if (e.trapped) {
+    e.trapT -= dt;
+    if (e.trapT <= 0) escapeHole(g, e);
+    return;
+  }
+  if (e.waitT > 0) e.waitT -= dt;
+  let rem = dt;
+  for (let k = 0; k < 4 && rem > 0; k++) {
+    if (!e.moving) { chooseGuard(g, e); if (!e.moving) break; }
+    const need = (1 - e.p) / e.speed;
+    if (need <= rem) { e.p = 1; rem -= need; e.anim += need * e.speed; arriveGuard(g, e); if (e.trapped || e.dead) break; }
+    else { e.p += e.speed * rem; e.anim += e.speed * rem; rem = 0; }
+  }
+}
+function respawnGuard(g, e) {
+  const p = g.player, cols = [];
+  for (let x = 0; x < COLS; x++) {
+    if (solid(g, x, 0) || tileT(g, x, 0) !== EMPTY) continue;
+    if (Math.abs(x - posX(p)) < 4 && posY(p) < 4) continue;
+    if (guardClaims(g, x, 0, e)) continue;
+    cols.push(x);
+  }
+  if (!cols.length) { e.respawnT = 0.5; return; }
+  const x = cols[Math.floor(g.rng() * cols.length)];
+  Object.assign(e, { fx: x, fy: 0, tx: x, ty: 0, p: 1, moving: false, dead: false, trapped: false, mode: 'fall', spawnT: 0.7, waitT: 0, carry: false, escapeDir: 0 });
+  emit(g, 'gspawn', x, 0);
+}
+function escapeHole(g, e) {
+  const x = e.tx, y = e.ty;
+  if (solid(g, x, y - 1) || guardClaims(g, x, y - 1, e)) { e.trapT = 0.3; return; }
+  const px = posX(g.player), pref = px >= x ? 1 : -1;
+  let dir = 0;
+  for (const d of [pref, -pref]) if (!solid(g, x + d, y - 1) && !guardClaims(g, x + d, y - 1, e)) { dir = d; break; }
+  e.trapped = false; e.escapeDir = dir;
+  startMove(e, x, y - 1, 'climb', gSpeed(g, TUNE.gClimb));
+}
+function arriveGuard(g, e) {
+  e.moving = false; e.fx = e.tx; e.fy = e.ty; e.p = 1;
+  const x = e.tx, y = e.ty, i = y * COLS + x;
+  const h = holeAt(g, x, y);
+  if (h && tileT(g, x, y) === BRICK && e.escapeDir === 0) {
+    e.trapped = true; e.trapT = TUNE.trap; e.mode = 'trapped'; g.scoreGain += 75; emit(g, 'trap', x, y);
+    if (e.carry && y > 0 && tileT(g, x, y - 1) === EMPTY && !goldAt(g, x, y - 1) && !solid(g, x, y - 1)) {
+      e.carry = false; g.gold[(y - 1) * COLS + x] = 1; emit(g, 'gdrop', x, y - 1);
+    }
+    return;
+  }
+  if (!e.carry && g.gold[i] && g.rng() < 0.55) {
+    g.gold[i] = 0; e.carry = true; e.carryT = 2 + g.rng() * 8;
+  }
+}
+// Guards plan with a "naive" map: they can't see holes or false floors.
+function gSolid(g, x, y) { const t = tileT(g, x, y); return t === BRICK || t === STONE || t === TRAP; }
+function gSupported(g, x, y) {
+  if (y >= ROWS - 1) return true;
+  if (isLadder(g, x, y) || tileT(g, x, y) === ROPE) return true;
+  return gSolid(g, x, y + 1) || isLadder(g, x, y + 1);
+}
+const _par = new Int16Array(COLS * ROWS), _q = new Int16Array(COLS * ROWS);
+function pathStep(g, e) {
+  const sx = e.tx, sy = e.ty, p = g.player, px = occX(p), py = occY(p);
+  _par.fill(-1);
+  const s = sy * COLS + sx; _par[s] = s; let qh = 0, qt = 0; _q[qt++] = s;
+  let best = s, bestH = Math.abs(sx - px) + 2.5 * Math.abs(sy - py), found = -1;
+  const push = (from, nx, ny) => {
+    if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) return;
+    const k = ny * COLS + nx; if (_par[k] !== -1) return; _par[k] = from; _q[qt++] = k;
+  };
+  while (qh < qt) {
+    const k = _q[qh++], x = k % COLS, y = (k / COLS) | 0;
+    if (x === px && y === py) { found = k; break; }
+    const hh = Math.abs(x - px) + 2.5 * Math.abs(y - py);
+    if (hh < bestH && gSupported(g, x, y)) { bestH = hh; best = k; }
+    if (!gSupported(g, x, y)) { if (!gSolid(g, x, y + 1)) push(k, x, y + 1); continue; }
+    if (!gSolid(g, x - 1, y)) push(k, x - 1, y);
+    if (!gSolid(g, x + 1, y)) push(k, x + 1, y);
+    if (isLadder(g, x, y) && !gSolid(g, x, y - 1)) push(k, x, y - 1);
+    if (!gSolid(g, x, y + 1) && y + 1 < ROWS) push(k, x, y + 1);
+  }
+  let t = found >= 0 ? found : best;
+  if (t === s) return null;
+  while (_par[t] !== s) t = _par[t];
+  return [t % COLS - sx, ((t / COLS) | 0) - sy];
+}
+function chooseGuard(g, e) {
+  const x = e.tx, y = e.ty;
+  if (e.escapeDir) {
+    const d = e.escapeDir; e.escapeDir = 0;
+    if (!solid(g, x + d, y) && !guardClaims(g, x + d, y, e)) { startMove(e, x + d, y, 'walk', gSpeed(g, TUNE.gWalk)); return; }
+  }
+  if (!supported(g, x, y, e)) {
+    if (guardClaims(g, x, y + 1, e)) { e.mode = 'stand'; return; }
+    startMove(e, x, y + 1, 'fall', gSpeed(g, TUNE.gFall)); return;
+  }
+  if (e.carry && e.carryT <= 0 && tileT(g, x, y) === EMPTY && !goldAt(g, x, y) && g.reach[(y * COLS + x) * 2] && (solid(g, x, y + 1) || y >= ROWS - 1)) {
+    e.carry = false; g.gold[y * COLS + x] = 1; emit(g, 'gdrop', x, y);
+  }
+  if (e.waitT > 0) { e.mode = isLadder(g, x, y) ? 'ladder' : tileT(g, x, y) === ROPE ? 'hang' : 'stand'; return; }
+  let st = pathStep(g, e);
+  if (st && e.waitN > 5) {
+    const opts = [[-1, 0], [1, 0], [0, -1], [0, 1]].filter(([dx, dy]) => canGuardMove(g, e, dx, dy));
+    if (opts.length) st = opts[Math.floor(g.rng() * opts.length)];
+    e.waitN = 0;
+  }
+  if (!st || !canGuardMove(g, e, st[0], st[1])) {
+    e.waitT = 0.2; e.waitN++; e.mode = isLadder(g, x, y) ? 'ladder' : tileT(g, x, y) === ROPE ? 'hang' : 'stand'; return;
+  }
+  const [dx, dy] = st, nx = x + dx, ny = y + dy;
+  if (guardClaims(g, nx, ny, e)) { e.waitT = 0.15; e.waitN++; return; }
+  e.waitN = 0;
+  if (dy < 0) startMove(e, nx, ny, 'climb', gSpeed(g, TUNE.gClimb));
+  else if (dy > 0) { const cl = isLadder(g, nx, ny) || isLadder(g, x, y); startMove(e, nx, ny, cl ? 'climb' : 'fall', gSpeed(g, cl ? TUNE.gClimb : TUNE.gFall)); }
+  else startMove(e, nx, ny, 'walk', gSpeed(g, TUNE.gWalk));
+}
+function canGuardMove(g, e, dx, dy) {
+  const x = e.tx, y = e.ty, nx = x + dx, ny = y + dy;
+  if (dx) return !solid(g, nx, ny);
+  if (dy < 0) return isLadder(g, x, y) && y > 0 && !solid(g, x, ny);
+  return ny < ROWS && !solid(g, x, ny);
+}
+function checkCollisions(g) {
+  const p = g.player, px = posX(p), py = posY(p);
+  for (const o of g.guards) {
+    if (o.dead || o.spawnT > 0) continue;
+    if (Math.abs(posX(o) - px) < 0.6 && Math.abs(posY(o) - py) < 0.62) { killPlayer(g, 'caught'); return; }
+  }
+}
+// ===== CORE-END =====
+
+// ===== UI / RENDER / INPUT =====
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const ui = document.getElementById('ui'), card = document.getElementById('card');
+let W = 0, H = 0, DPR = 1, L = {};
+
+// ---------- save ----------
+const SAVE_KEY = 'delve.save.v1';
+let save = { unlocked: 1, best: {}, endlessBest: 0, mute: false, lock: true, hiscore: 0 };
+try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) {}
+function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+
+// ---------- audio ----------
+let AC = null;
+function audio() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+  if (AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function tone(f, dur, o = {}) {
+  if (save.mute) return; const a = audio(); if (!a) return;
+  const t0 = a.currentTime + (o.delay || 0), os = a.createOscillator(), gn = a.createGain();
+  os.type = o.type || 'triangle'; os.frequency.setValueAtTime(f, t0);
+  if (o.slide) os.frequency.exponentialRampToValueAtTime(f * o.slide, t0 + dur);
+  const v = o.vol ?? 0.12;
+  gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(v, t0 + 0.008); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  os.connect(gn).connect(a.destination); os.start(t0); os.stop(t0 + dur + 0.03);
+}
+let noiseBuf = null;
+function noise(dur, freq, vol = 0.15) {
+  if (save.mute) return; const a = audio(); if (!a) return;
+  if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate * 0.5, a.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), gn = a.createGain(), t0 = a.currentTime;
+  s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.2;
+  gn.gain.setValueAtTime(vol, t0); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  s.connect(f).connect(gn).connect(a.destination); s.start(t0); s.stop(t0 + dur);
+}
+const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.7, 1318.5, 1568, 1760, 2093, 2349.3, 2637];
+const SFX = {
+  dig() { noise(0.16, 700, 0.18); tone(140, 0.12, { type: 'square', vol: 0.05, slide: 0.6 }); },
+  gold(n) { const f = PENTA[Math.min(n - 1, PENTA.length - 1)]; tone(f, 0.22, { type: 'sine', vol: 0.14 }); tone(f * 2, 0.12, { type: 'sine', vol: 0.04, delay: 0.03 }); },
+  reveal() { [0, 2, 4, 7].forEach((k, i) => tone(PENTA[k] / 2, 0.35, { type: 'triangle', vol: 0.12, delay: i * 0.09 })); },
+  trap() { tone(220, 0.18, { type: 'square', vol: 0.05, slide: 0.5 }); },
+  gkill() { tone(330, 0.3, { type: 'sawtooth', vol: 0.05, slide: 0.25 }); noise(0.25, 300, 0.1); },
+  die() { tone(440, 0.9, { type: 'triangle', vol: 0.14, slide: 0.18 }); noise(0.4, 500, 0.08); },
+  win() { [0, 2, 4, 5, 7, 9].forEach((k, i) => tone(PENTA[k], 0.3, { type: 'triangle', vol: 0.12, delay: i * 0.08 })); },
+  tick() { tone(900, 0.03, { type: 'square', vol: 0.03 }); },
+};
+
+// ---------- layout ----------
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 3);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const land = W > H * 1.1;
+  if (land) {
+    const hud = 30, minG = Math.max(140, W * 0.17);
+    const s = Math.max(8, Math.floor(Math.min((W - 2 * minG) / COLS, (H - hud - 6) / ROWS)));
+    const fw = s * COLS, fh = s * ROWS, fx = Math.floor((W - fw) / 2), fy = Math.floor(hud + (H - hud - fh) / 2);
+    const gut = fx;
+    const br = Math.min(gut * 0.22, H * 0.12);
+    L = { land, s, fx, fy, fw, fh, hudY: fy - hud, hud,
+      pad: { cx: gut * 0.5, cy: H * 0.62, r: Math.min(gut * 0.42, H * 0.3) },
+      digL: { cx: W - gut + gut * 0.27, cy: H * 0.62, r: br },
+      digR: { cx: W - gut * 0.27, cy: H * 0.62, r: br },
+      pause: { cx: W - gut * 0.5, cy: Math.max(30, H * 0.14), r: 22 } };
+  } else {
+    const hud = 40, top = 8;
+    const s = Math.max(8, Math.floor((W - 4) / COLS));
+    const fw = s * COLS, fh = s * ROWS, fx = Math.floor((W - fw) / 2), fy = top + hud;
+    const cTop = fy + fh + 8, cH = H - cTop;
+    const padR = Math.min(W * 0.23, cH * 0.36), br = Math.min(W * 0.1, cH * 0.17);
+    L = { land, s, fx, fy, fw, fh, hudY: top, hud,
+      pad: { cx: W * 0.28, cy: cTop + cH * 0.48, r: padR },
+      digL: { cx: W * 0.64, cy: cTop + cH * 0.48, r: br },
+      digR: { cx: W * 0.86, cy: cTop + cH * 0.48, r: br },
+      pause: { cx: W - 26, cy: top + hud / 2, r: 18 } };
+  }
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---------- input ----------
+const keys = new Set();
+const touch = { padId: null, vx: 0, vy: 0, digPress: 0, flashL: 0, flashR: 0 };
+let pendingDig = 0, anyPress = false;
+const near = (b, x, y, k = 1.35) => Math.hypot(x - b.cx, y - b.cy) < b.r * k;
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); audio();
+  const x = e.clientX, y = e.clientY;
+  if (screen === 'play') {
+    if (near(L.pause, x, y, 1.6)) { pauseGame(); return; }
+    if (near(L.digL, x, y)) { pendingDig = -1; touch.flashL = 0.15; anyPress = true; return; }
+    if (near(L.digR, x, y)) { pendingDig = 1; touch.flashR = 0.15; anyPress = true; return; }
+    if (touch.padId === null && (near(L.pad, x, y, 1.6) || (L.land ? x < L.fx : y > L.fy + L.fh))) {
+      touch.padId = e.pointerId; setPad(x, y); try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+  }
+}, { passive: false });
+cv.addEventListener('pointermove', e => { if (e.pointerId === touch.padId) setPad(e.clientX, e.clientY); });
+const padUp = e => { if (e.pointerId === touch.padId) { touch.padId = null; touch.vx = touch.vy = 0; } };
+cv.addEventListener('pointerup', padUp); cv.addEventListener('pointercancel', padUp);
+function setPad(x, y) {
+  const p = L.pad; let dx = (x - p.cx) / p.r, dy = (y - p.cy) / p.r;
+  touch.vx = dx; touch.vy = dy;
+  if (Math.hypot(dx, dy) > 0.25) anyPress = true;
+}
+window.addEventListener('keydown', e => {
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) e.preventDefault();
+  audio();
+  const k = e.key.toLowerCase();
+  if (screen === 'play') {
+    if (k === 'z' || k === 'q') { pendingDig = -1; touch.flashL = 0.15; anyPress = true; }
+    else if (k === 'x' || k === 'e') { pendingDig = 1; touch.flashR = 0.15; anyPress = true; }
+    else if (k === 'escape' || k === 'p') pauseGame();
+    else { keys.add(k); anyPress = true; }
+  } else if (screen === 'paused' && (k === 'escape' || k === 'p')) resumeGame();
+});
+window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+function readDirs() {
+  let vx = 0, vy = 0;
+  if (keys.has('arrowleft') || keys.has('a')) vx -= 1;
+  if (keys.has('arrowright') || keys.has('d')) vx += 1;
+  if (keys.has('arrowup') || keys.has('w')) vy -= 1;
+  if (keys.has('arrowdown') || keys.has('s')) vy += 1;
+  if (touch.padId !== null) { vx = touch.vx; vy = touch.vy; }
+  const mag = Math.hypot(vx, vy);
+  if (mag < 0.25) return [];
+  const ax = Math.abs(vx), ay = Math.abs(vy), sx = Math.sign(vx), sy = Math.sign(vy);
+  const H_ = [sx, 0], V_ = [0, sy];
+  if (ax >= ay) return ay > ax * 0.45 ? [H_, V_] : [H_];
+  return ax > ay * 0.45 ? [V_, H_] : [V_];
+}
+
+// ---------- game flow ----------
+let screen = 'title', mode = 'campaign', levelIdx = 0, depth = 1, lives = 5, score = 0, g = null;
+let fx = [], banner = null, shake = 0, wakeLock = null, curDef = null;
+const seed0 = (Date.now() / 1000) | 0;
+
+function goFull() {
+  const d = document.documentElement;
+  if (!document.fullscreenElement && d.requestFullscreen) {
+    d.requestFullscreen({ navigationUI: 'hide' }).then(() => {
+      if (save.lock && screen_lock()) {}
+    }).catch(() => {});
+  } else if (save.lock) screen_lock();
+}
+function screen_lock() { try { const o = window.screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) {} return true; }
+async function grabWake() { try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => wakeLock = null); } } catch (e) {} }
+function dropWake() { try { wakeLock && wakeLock.release(); } catch (e) {} wakeLock = null; }
+
+let backArmed = false;
+function armBack() { if (!backArmed) { try { history.pushState({ delve: 1 }, ''); backArmed = true; } catch (e) {} } }
+window.addEventListener('popstate', () => {
+  backArmed = false;
+  if (screen === 'play') { pauseGame(); armBack(); }
+  else if (screen === 'paused') { resumeGame(); armBack(); }
+  else if (screen === 'levels' || screen === 'help') { showTitle(); armBack(); }
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') pauseGame(); });
+
+function startCampaign(i) {
+  mode = 'campaign'; levelIdx = i; lives = 5; score = 0; loadLevel(); goFull();
+}
+function startEndless() {
+  mode = 'endless'; depth = 1; lives = 5; score = 0; loadLevel(); goFull();
+}
+function loadLevel() {
+  let def, boost;
+  if (mode === 'campaign') { def = LEVELS[levelIdx]; boost = levelIdx * 0.022; }
+  else { def = generateLevel(seed0 + depth * 101, depth) || LEVELS[(depth - 1) % LEVELS.length]; boost = Math.min(depth * 0.02, 0.3); }
+  curDef = def;
+  g = newGame(def, { seed: (Date.now() & 0xffff) + 1, guardBoost: boost });
+  fx = []; shake = 0;
+  const title = mode === 'campaign' ? `Level ${levelIdx + 1} · ${def.name}` : `Endless · Depth ${depth}`;
+  banner = { title, hint: def.hint, t: 0 };
+  screen = 'play'; hideUI(); armBack(); grabWake();
+}
+function pauseGame() {
+  if (screen !== 'play') return;
+  screen = 'paused'; keys.clear(); touch.padId = null; touch.vx = touch.vy = 0;
+  showCard(`<h2>Paused</h2><p class="muted">${esc(banner ? banner.title : '')}</p>
+  <div class="row"><button id="b-res">Resume</button></div>
+  <div class="row"><button class="alt" id="b-rst">Restart level (−1 life)</button></div>
+  <div class="row"><button class="alt" id="b-snd">Sound: ${save.mute ? 'off' : 'on'}</button><button class="alt" id="b-help">How to play</button></div>
+  <div class="row"><button class="alt" id="b-menu">Quit to menu</button></div>`);
+  on('b-res', resumeGame);
+  on('b-rst', () => { lives--; if (lives < 0) return gameOver(); loadLevel(); });
+  on('b-snd', () => { save.mute = !save.mute; persist(); pauseGame.call(null, screen = 'play'); });
+  on('b-help', () => showHelp(true));
+  on('b-menu', () => { dropWake(); showTitle(); });
+}
+function resumeGame() { screen = 'play'; hideUI(); goFull(); grabWake(); }
+
+function levelWon() {
+  const t = g.time;
+  score += 500 + Math.max(0, Math.round(300 - t) * 5);
+  if (mode === 'campaign') {
+    const k = levelIdx + 1;
+    if (!save.best[k] || t < save.best[k]) save.best[k] = Math.round(t * 10) / 10;
+    lives = Math.min(lives + 1, 9);
+    if (levelIdx + 1 >= LEVELS.length) { save.unlocked = Math.max(save.unlocked, LEVELS.length); finishHi(); persist(); return campaignDone(); }
+    levelIdx++; save.unlocked = Math.max(save.unlocked, levelIdx + 1);
+  } else {
+    depth++; save.endlessBest = Math.max(save.endlessBest, depth - 1);
+    if ((depth - 1) % 3 === 0) lives = Math.min(lives + 1, 9);
+  }
+  finishHi(); persist(); loadLevel();
+}
+function finishHi() { if (score > save.hiscore) save.hiscore = score; }
+function playerDied() {
+  lives--;
+  if (lives < 0) return gameOver();
+  const keepScore = score; loadLevel(); score = keepScore;
+}
+function gameOver() {
+  screen = 'over'; dropWake(); finishHi(); persist();
+  const where = mode === 'campaign' ? `Level ${levelIdx + 1}` : `Depth ${depth}`;
+  showCard(`<h2>Out of lives</h2><p>You reached <b>${where}</b> · score <b>${score}</b></p>
+  <div class="row"><button id="b-again">Try ${where} again</button></div>
+  <div class="row"><button class="alt" id="b-menu">Menu</button></div>`);
+  on('b-again', () => { lives = 5; score = 0; loadLevel(); goFull(); });
+  on('b-menu', showTitle);
+}
+function campaignDone() {
+  screen = 'done'; dropWake();
+  showCard(`<h2>Every vault is empty.</h2><p>All ${LEVELS.length} levels cleared. Score <b>${score}</b>.</p>
+  <p class="muted">Endless mode builds a fresh level every time, and it gets meaner the deeper you go.</p>
+  <div class="row"><button id="b-end">Go deeper (Endless)</button></div><div class="row"><button class="alt" id="b-menu">Menu</button></div>`);
+  on('b-end', startEndless); on('b-menu', showTitle);
+}
+
+// ---------- menus ----------
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function on(id, f) { const el = document.getElementById(id); if (el) el.onclick = e => { e.stopPropagation(); audio(); f(); }; }
+function showCard(html) { card.innerHTML = html; ui.classList.add('on'); }
+function hideUI() { ui.classList.remove('on'); }
+function showTitle() {
+  screen = 'title'; g = null;
+  const next = Math.min(save.unlocked, LEVELS.length);
+  showCard(`<h1>DELVE</h1><div class="sub">dig · dodge · take the gold</div>
+  <div class="row"><button id="b-play">${save.unlocked > 1 ? 'Continue · Level ' + next : 'Play'}</button><button class="alt" id="b-lv">Levels</button></div>
+  <div class="row"><button class="alt" id="b-end">Endless${save.endlessBest ? ' · best ' + save.endlessBest : ''}</button><button class="alt" id="b-help">How to play</button></div>
+  <div class="row"><button class="alt" id="b-snd">Sound: ${save.mute ? 'off' : 'on'}</button><button class="alt" id="b-lock">Lock sideways: ${save.lock ? 'on' : 'off'}</button></div>
+  <p class="muted">${save.hiscore ? 'High score ' + save.hiscore + ' · ' : ''}Works offline. Best played sideways.</p>`);
+  on('b-play', () => startCampaign(next - 1));
+  on('b-lv', showLevels); on('b-end', startEndless); on('b-help', () => showHelp(false));
+  on('b-snd', () => { save.mute = !save.mute; persist(); showTitle(); });
+  on('b-lock', () => { save.lock = !save.lock; persist(); if (!save.lock) { try { window.screen.orientation.unlock(); } catch (e) {} } showTitle(); });
+}
+function showLevels() {
+  screen = 'levels';
+  let h = '<h2>Levels</h2><div class="row">';
+  LEVELS.forEach((d, i) => {
+    const b = save.best[i + 1];
+    h += `<button class="lv${i < save.unlocked ? '' : ' alt'}" id="lv${i}" ${i < save.unlocked ? '' : 'disabled'}>${i + 1}<small>${b ? fmtT(b) : (i < save.unlocked ? esc(d.name.split(' ').slice(-1)[0]) : '')}</small></button>`;
+  });
+  h += '</div><div class="row"><button class="alt" id="b-back">Back</button></div>';
+  showCard(h);
+  LEVELS.forEach((d, i) => on('lv' + i, () => startCampaign(i)));
+  on('b-back', showTitle);
+}
+function showHelp(fromPause) {
+  showCard(`<h2>How to play</h2><div class="help">
+  <p><b>Take every gold bar.</b> When the last one is yours, a hidden ladder appears. Climb it off the top of the screen.</p>
+  <p><b>Move</b> with the pad: run, climb ladders, hang from ropes. ▼ on a rope lets go. Diagonals work: hold ↗ while running and you'll take the next ladder up.</p>
+  <p><b>⛏◀ / ⛏▶ dig</b> the brick diagonally below you. Grey stone won't dig. Holes refill after a few seconds. Anything inside is buried.</p>
+  <p><b>Wardens</b> (red) hunt you. They can't see holes, so they walk right into them. A trapped Warden drops his gold, you can run across his head, and if the hole closes on him he's gone (he comes back at the top).</p>
+  <p><b>Stuck?</b> Pause → Restart level. Nothing moves until you do, so take a look first.</p>
+  <p class="muted">Keyboard: arrows/WASD, Z/X dig, P pause.</p></div>
+  <div class="row"><button id="b-back">Back</button></div>`);
+  on('b-back', () => fromPause ? (screen = 'play', pauseGame()) : showTitle());
+  if (!fromPause) screen = 'help';
+}
+function fmtT(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + String(s).padStart(2, '0'); }
+
+// ---------- particles ----------
+function burst(x, y, n, col, sp = 3, life = 0.7, up = 0) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = sp * (0.3 + Math.random());
+    fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - up, t: life * (0.5 + Math.random() * 0.5), life, col, sz: 0.08 + Math.random() * 0.1 });
+  }
+}
+function handleEvents() {
+  for (const ev of g.events) {
+    const cx = ev.x + 0.5, cy = ev.y + 0.5;
+    switch (ev.type) {
+      case 'dig': SFX.dig(); burst(cx, cy - 0.3, 8, '#c4643c', 2.5, 0.5, 2); break;
+      case 'gold': SFX.gold(ev.n); burst(cx, cy, 12, '#ffd23f', 3, 0.6); break;
+      case 'reveal': SFX.reveal(); shake = 0.25; break;
+      case 'trap': SFX.trap(); break;
+      case 'gkill': SFX.gkill(); burst(cx, cy, 18, '#ff4d6d', 3.5, 0.8); break;
+      case 'gspawn': burst(cx, cy, 10, '#ff9fb0', 2, 0.5); break;
+      case 'die': SFX.die(); burst(ev.x + 0.5, ev.y + 0.5, 26, '#2ec4b6', 4, 1.1); shake = 0.35; break;
+      case 'win': SFX.win(); burst(cx, cy, 30, '#ffe37a', 5, 1.2); break;
+      case 'gdrop': burst(cx, cy, 6, '#ffd23f', 1.5, 0.4); break;
+    }
+  }
+  g.events.length = 0;
+}
+
+// ---------- loop ----------
+let last = performance.now(), acc = 0;
+const DT = 1 / 60;
+function frame(now) {
+  requestAnimationFrame(frame);
+  let el = Math.min(0.1, (now - last) / 1000); last = now;
+  if (screen === 'play' && g) {
+    acc += el;
+    while (acc >= DT) {
+      const dirs = readDirs();
+      const input = { dirs, dig: pendingDig, any: anyPress || pendingDig !== 0 || dirs.length > 0 };
+      pendingDig = 0; anyPress = false;
+      step(g, DT, input);
+      if (g.scoreGain) { score += g.scoreGain; g.scoreGain = 0; }
+      handleEvents();
+      if (g.phase === 'dying' && g.phaseT <= 0) { playerDied(); break; }
+      if (g.phase === 'won' && g.phaseT <= 0) { levelWon(); break; }
+      acc -= DT;
+    }
+    if (banner) banner.t += el;
+  } else acc = 0;
+  for (const p of fx) { p.t -= el; p.x += p.vx * el; p.y += p.vy * el; p.vy += 6 * el; }
+  fx = fx.filter(p => p.t > 0);
+  touch.flashL = Math.max(0, touch.flashL - el); touch.flashR = Math.max(0, touch.flashR - el);
+  shake = Math.max(0, shake - el);
+  draw(now / 1000);
+}
+
+// ---------- drawing ----------
+const C = {
+  bg0: '#0a0e1a', bg1: '#121a30', brick: '#b0502c', brickHi: '#d77a4e', mortar: '#5c2412', stone: '#58657e', stoneHi: '#8592ab', stoneLo: '#353e52',
+  ladder: '#e6cf94', rope: '#c99b5c', gold: '#f2c230', goldHi: '#fff0a0', goldLo: '#b9860f',
+};
+let stars = null;
+function draw(t) {
+  ctx.fillStyle = C.bg0; ctx.fillRect(0, 0, W, H);
+  if (!g) { drawAttract(t); return; }
+  const s = L.s;
+  ctx.save();
+  if (shake > 0) ctx.translate((Math.random() - 0.5) * shake * 14, (Math.random() - 0.5) * shake * 14);
+  // field bg
+  const grd = ctx.createLinearGradient(0, L.fy, 0, L.fy + L.fh);
+  grd.addColorStop(0, '#0d1428'); grd.addColorStop(1, '#141c33');
+  ctx.fillStyle = grd; ctx.fillRect(L.fx, L.fy, L.fw, L.fh);
+  if (!stars) { stars = []; const r = mulberry32(7); for (let i = 0; i < 90; i++) stars.push([r() * COLS, r() * ROWS, r()]); }
+  ctx.fillStyle = 'rgba(140,160,210,.10)';
+  for (const [x, y, k] of stars) ctx.fillRect(L.fx + x * s, L.fy + y * s, 1 + k, 1 + k);
+  // tiles
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) drawTile(x, y, t);
+  // gold
+  for (let i = 0; i < COLS * ROWS; i++) if (g.gold[i]) drawGold(i % COLS, (i / COLS) | 0, t);
+  // guards then player
+  for (const e of g.guards) drawGuard(e, t);
+  drawPlayer(g.player, t);
+  // particles
+  for (const p of fx) { ctx.globalAlpha = Math.max(0, p.t / p.life); ctx.fillStyle = p.col; const z = p.sz * s; ctx.fillRect(L.fx + p.x * s - z / 2, L.fy + p.y * s - z / 2, z, z); }
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = '#2a3554'; ctx.lineWidth = 2; ctx.strokeRect(L.fx - 1, L.fy - 1, L.fw + 2, L.fh + 2);
+  ctx.restore();
+  drawHUD(t);
+  drawControls();
+  drawBanner();
+}
+function R(x, y, w, h, col) { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); }
+function drawBrick(px, py, s, hFrac = 1, fromBottom = false) {
+  const h = s * hFrac, y0 = fromBottom ? py + s - h : py + s - h;
+  ctx.save(); ctx.beginPath(); ctx.rect(px, y0, s, h); ctx.clip();
+  const u = s / 12;
+  R(px, py, s, s, C.brick);
+  R(px, py, s, u, C.brickHi);
+  R(px, py + s / 2 - u * 0.5, s, u, C.mortar);
+  R(px, py + s - u, s, u, C.mortar);
+  R(px + s / 2 - u * 0.5, py, u, s / 2, C.mortar);
+  R(px, py + s / 2, u, s / 2, C.mortar);
+  R(px + u, py + s / 2 + u * 0.5, s - u, u * 0.7, C.brickHi);
+  ctx.restore();
+}
+function drawTile(x, y, t) {
+  const s = L.s, px = L.fx + x * s, py = L.fy + y * s, u = s / 12, tt = g.tiles[y * COLS + x];
+  if (tt === BRICK || tt === TRAP) {
+    const h = g.holes.get(y * COLS + x);
+    if (!h) drawBrick(px, py, s);
+    else if (h.state === 'dig') drawBrick(px, py, s, Math.max(0, h.t / h.dur));
+    else if (h.state === 'close') drawBrick(px, py, s, 1 - Math.max(0, h.t / h.dur), true);
+    else {
+      R(px, py + s - u * 1.5, s, u * 1.5, 'rgba(176,80,44,.35)');
+      if (h.t < 1.3) { ctx.strokeStyle = `rgba(255,120,80,${0.35 + 0.35 * Math.sin(t * 22)})`; ctx.lineWidth = Math.max(1, u * 0.8); ctx.strokeRect(px + u * 0.5, py + u * 0.5, s - u, s - u); }
+    }
+  } else if (tt === STONE) {
+    R(px, py, s, s, C.stoneLo); R(px, py, s - u, s - u, C.stoneHi); R(px + u, py + u, s - 2 * u, s - 2 * u, C.stone);
+    R(px + u * 3, py + u * 4, u * 2, u, C.stoneLo); R(px + u * 7, py + u * 8, u * 2, u, C.stoneLo);
+  } else if (tt === LADDER || (tt === HIDDEN && g.revealed)) {
+    let a = 1;
+    if (tt === HIDDEN) { a = Math.min(1, g.revealT / 0.7); ctx.fillStyle = `rgba(255,227,122,${0.18 * (0.6 + 0.4 * Math.sin(t * 5))})`; ctx.fillRect(px, py, s, s); }
+    ctx.globalAlpha = a;
+    R(px + u * 2, py, u * 1.3, s, C.ladder); R(px + s - u * 3.3, py, u * 1.3, s, C.ladder);
+    for (const ry of [2, 6, 10]) R(px + u * 2, py + u * ry, s - u * 4, u, C.ladder);
+    ctx.globalAlpha = 1;
+  } else if (tt === ROPE) {
+    R(px, py + u * 2, s, u * 0.9, C.rope);
+    R(px + u * 3, py + u * 1.8, u * 0.8, u * 1.3, '#a77b40'); R(px + u * 9, py + u * 1.8, u * 0.8, u * 1.3, '#a77b40');
+  }
+}
+function drawGold(x, y, t) {
+  const s = L.s, px = L.fx + x * s, py = L.fy + y * s, u = s / 12;
+  const bob = tileT(g, x, y) === ROPE ? u * 1.5 : 0;
+  ctx.beginPath();
+  ctx.moveTo(px + u * 2.2, py + u * 11 + bob - u * 1.5); ctx.lineTo(px + u * 9.8, py + u * 11 + bob - u * 1.5);
+  ctx.lineTo(px + u * 8.3, py + u * 6.5 + bob - u * 1.5); ctx.lineTo(px + u * 3.7, py + u * 6.5 + bob - u * 1.5); ctx.closePath();
+  ctx.fillStyle = C.gold; ctx.fill();
+  R(px + u * 3.9, py + u * 6.5 + bob - u * 1.5, u * 4.2, u * 1.2, C.goldHi);
+  R(px + u * 2.2, py + u * 10.3 + bob - u * 1.5, u * 7.6, u * 0.7, C.goldLo);
+  const ph = (t * 0.7 + x * 0.37 + y * 0.61) % 1;
+  if (ph < 0.12) {
+    const k = Math.sin(ph / 0.12 * Math.PI) * u * 2, sx = px + u * 8, sy = py + u * 5.5 + bob - u * 1.5;
+    ctx.fillStyle = '#fff'; ctx.fillRect(sx - k / 2, sy - u * 0.25, k, u * 0.5); ctx.fillRect(sx - u * 0.25, sy - k / 2, u * 0.5, k);
+  }
+}
+// Original character: "the Delver", a small miner with a lamp helmet.
+function drawPlayer(e, t) {
+  const s = L.s, u = s / 12;
+  let alpha = 1;
+  if (g.phase === 'dying') { alpha = Math.max(0, g.phaseT / 1.6 - 0.25); if (alpha <= 0) return; }
+  const ox = L.fx + posX(e) * s, oy = L.fy + posY(e) * s;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(ox + s / 2, oy);
+  if (e.face < 0) ctx.scale(-1, 1);
+  ctx.translate(-s / 2, 0);
+  const md = e.digT > 0 ? 'dig' : e.mode;
+  const fr = Math.floor(e.anim * 2.2) % 2;
+  const onRope = md === 'hang' || (e.moving && md === 'walk' && tileT(g, e.tx, e.ty) === ROPE && tileT(g, e.fx, e.fy) === ROPE);
+  const climbing = md === 'climb' || md === 'ladder';
+  const skin = '#f0c49b', coat = '#2ec4b6', coatD = '#1c8f85', pants = '#2b3f73', boot = '#141a2a', hat = '#ffd23f';
+  if (onRope) {
+    // hanging: arms up to the rope line
+    R(u * 3.5, u * 1.8, u * 1.2, u * 3, skin); R(u * 7.3, u * 1.8, u * 1.2, u * 3, skin);
+    R(u * 4, u * 3, u * 4, u * 2.8, skin); R(u * 3.6, u * 2.4, u * 4.8, u * 1.6, hat);
+    R(u * 3.5, u * 5.6, u * 5, u * 3.4, coat);
+    R(u * 4, u * 9, u * 1.6, u * 2.4 + fr * u, pants); R(u * 6.4, u * 9, u * 1.6, u * 3.4 - fr * u, pants);
+  } else if (climbing) {
+    const a = fr ? 1 : -1;
+    R(u * 3.8, u * 1.2, u * 4.4, u * 1.8, hat); R(u * 4, u * 3, u * 4, u * 2, '#d9a87e');
+    R(u * 3.5, u * 5, u * 5, u * 4, coat);
+    R(u * 2.4, u * (3.2 + a), u * 1.3, u * 3, coatD); R(u * 8.3, u * (3.2 - a), u * 1.3, u * 3, coatD);
+    R(u * 4, u * 9, u * 1.6, u * (3 - (a > 0 ? 1 : 0)), pants); R(u * 6.4, u * 9, u * 1.6, u * (3 - (a < 0 ? 1 : 0)), pants);
+  } else {
+    // helmet + lamp
+    R(u * 3.6, u * 1.2, u * 5, u * 1.9, hat); R(u * 8.2, u * 1.6, u * 1.4, u * 1.2, '#fff8d0');
+    R(u * 4, u * 3.1, u * 4.2, u * 2.4, skin); R(u * 7, u * 3.8, u * 0.9, u * 0.9, '#2a1a10');
+    R(u * 3.4, u * 5.5, u * 5.2, u * 3.7, coat); R(u * 3.4, u * 8.5, u * 5.2, u * 0.7, coatD);
+    if (md === 'dig') {
+      R(u * 7.6, u * 6, u * 3.2, u * 1.2, skin); R(u * 9.8, u * 4.5, u * 0.8, u * 6.5, '#9aa4b8'); R(u * 9.2, u * 10.5, u * 2.4, u * 1, '#cfd6e4');
+    } else if (md === 'fall') {
+      R(u * 2.2, u * 3.5, u * 1.2, u * 2.6, coatD); R(u * 8.6, u * 3.5, u * 1.2, u * 2.6, coatD);
+    } else {
+      R(u * 5.2, u * 6, u * 1.3, u * 3, coatD);
+    }
+    if (md === 'walk') {
+      if (fr) { R(u * 3.4, u * 9.2, u * 1.8, u * 2.2, pants); R(u * 6.8, u * 9.2, u * 1.8, u * 2.2, pants); R(u * 2.6, u * 11.2, u * 2.4, u * 0.8, boot); R(u * 7.2, u * 11.2, u * 2.4, u * 0.8, boot); }
+      else { R(u * 5, u * 9.2, u * 2, u * 2.2, pants); R(u * 4.8, u * 11.2, u * 2.8, u * 0.8, boot); }
+    } else {
+      R(u * 4, u * 9.2, u * 1.6, u * 2, pants); R(u * 6.4, u * 9.2, u * 1.6, u * 2, pants);
+      R(u * 3.6, u * 11.2, u * 2.2, u * 0.8, boot); R(u * 6.2, u * 11.2, u * 2.2, u * 0.8, boot);
+    }
+  }
+  ctx.restore();
+  if (g.phase === 'ready' && Math.sin(t * 6) > 0) {
+    ctx.strokeStyle = 'rgba(46,196,182,.8)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(ox + s / 2, oy + s / 2, s * 0.85, 0, Math.PI * 2); ctx.stroke();
+  }
+}
+// Original enemy: the Wardens, hooded red sentinels with lantern eyes.
+function drawGuard(e, t) {
+  if (e.dead) return;
+  const s = L.s, u = s / 12;
+  let ox = L.fx + posX(e) * s, oy = L.fy + posY(e) * s;
+  if (e.trapped && e.trapT < 0.7) ox += Math.sin(t * 60) * u * 0.8;
+  ctx.save();
+  if (e.spawnT > 0) ctx.globalAlpha = 0.35 + 0.35 * Math.sin(t * 30);
+  ctx.translate(ox + s / 2, oy); if (e.face < 0) ctx.scale(-1, 1); ctx.translate(-s / 2, 0);
+  const fr = Math.floor(e.anim * 2.2) % 2;
+  const robe = '#e63950', robeD = '#9b1f33', hood = '#7a1427', face = '#16060b';
+  const climbing = e.mode === 'climb' || e.mode === 'ladder';
+  const hang = e.mode === 'hang' || (e.moving && e.mode === 'walk' && tileT(g, e.tx, e.ty) === ROPE && tileT(g, e.fx, e.fy) === ROPE);
+  if (hang) { R(u * 3.5, u * 1.8, u * 1.2, u * 3, robeD); R(u * 7.3, u * 1.8, u * 1.2, u * 3, robeD); }
+  // hood
+  ctx.fillStyle = hood; ctx.beginPath(); ctx.moveTo(u * 6, u * (hang ? 2.6 : 1)); ctx.lineTo(u * 9.4, u * 5.2); ctx.lineTo(u * 2.6, u * 5.2); ctx.closePath(); ctx.fill();
+  R(u * 3.6, u * 3.4, u * 4.8, u * 2.4, face);
+  if (!climbing) { R(u * 5.6, u * 4.1, u * 1, u * 0.9, '#ffe066'); R(u * 7.2, u * 4.1, u * 1, u * 0.9, '#ffe066'); }
+  // robe
+  ctx.fillStyle = robe; ctx.beginPath(); ctx.moveTo(u * 3.2, u * 5.6); ctx.lineTo(u * 8.8, u * 5.6); ctx.lineTo(u * 9.8, u * 10.8); ctx.lineTo(u * 2.2, u * 10.8); ctx.closePath(); ctx.fill();
+  R(u * 2.2, u * 10, u * 7.6, u * 0.8, robeD);
+  if (climbing) { const a = fr ? 1 : -1; R(u * 2, u * (4 + a), u * 1.3, u * 3, robeD); R(u * 8.7, u * (4 - a), u * 1.3, u * 3, robeD); }
+  // feet
+  if (e.moving && e.mode === 'walk' && !hang) { R(u * (fr ? 2.8 : 4.4), u * 10.8, u * 2.2, u * 1.2, face); R(u * (fr ? 7 : 5.8), u * 10.8, u * 2.2, u * 1.2, face); }
+  else { R(u * 3.6, u * 10.8, u * 2, u * 1.2, face); R(u * 6.4, u * 10.8, u * 2, u * 1.2, face); }
+  if (e.carry) { R(u * 0.6, u * 6, u * 2.8, u * 2, C.gold); R(u * 0.8, u * 6, u * 2.4, u * 0.6, C.goldHi); }
+  ctx.restore();
+}
+function drawHUD(t) {
+  const y = L.hudY, h = L.hud, cy = y + h / 2;
+  ctx.textBaseline = 'middle'; ctx.font = `700 ${Math.round(h * 0.46)}px system-ui,sans-serif`;
+  const left = L.fx + 4, right = L.fx + L.fw - 4;
+  const name = mode === 'campaign' ? `L${levelIdx + 1}` : `D${depth}`;
+  ctx.fillStyle = '#8fa0c2'; ctx.textAlign = 'left'; ctx.fillText(name, left, cy);
+  let x = left + ctx.measureText(name).width + 14;
+  // gold left
+  const gl = g ? goldLeft(g) : 0, u = h / 14;
+  ctx.fillStyle = C.gold; ctx.beginPath(); ctx.moveTo(x, cy + u * 3); ctx.lineTo(x + u * 9, cy + u * 3); ctx.lineTo(x + u * 7, cy - u * 3); ctx.lineTo(x + u * 2, cy - u * 3); ctx.fill();
+  x += u * 11; ctx.fillStyle = gl ? '#ffe9a6' : '#7dffb0'; ctx.fillText(gl ? '×' + gl : 'GO UP!', x, cy);
+  x += ctx.measureText(gl ? '×' + gl : 'GO UP!').width + 16;
+  // lives
+  for (let i = 0; i < Math.min(lives, 9); i++) { R(x + i * u * 8, cy - u * 2.5, u * 6, u * 2.6, '#ffd23f'); R(x + i * u * 8 + u, cy + u * 0.3, u * 4, u * 2.6, '#f0c49b'); }
+  ctx.textAlign = 'right'; ctx.fillStyle = '#e8ecf6';
+  const rightEdge = L.land ? right : L.pause.cx - L.pause.r - 10;
+  ctx.fillText(String(score), rightEdge, cy);
+  const sw = ctx.measureText(String(score)).width;
+  ctx.fillStyle = '#6f7ea0'; ctx.fillText(fmtT(g ? g.time : 0), rightEdge - sw - 16, cy);
+}
+function drawControls() {
+  const p = L.pad;
+  ctx.save();
+  ctx.fillStyle = 'rgba(40,52,84,.35)'; ctx.beginPath(); ctx.arc(p.cx, p.cy, p.r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(120,140,190,.35)'; ctx.lineWidth = 2; ctx.stroke();
+  const dirs = readDirs(), act = d => dirs.length && dirs[0][0] === d[0] && dirs[0][1] === d[1];
+  const arrow = (dx, dy) => {
+    const ax = p.cx + dx * p.r * 0.62, ay = p.cy + dy * p.r * 0.62, k = p.r * 0.2;
+    ctx.fillStyle = act([dx, dy]) ? '#ffd23f' : 'rgba(200,210,235,.55)';
+    ctx.beginPath();
+    if (dx) { ctx.moveTo(ax + dx * k, ay); ctx.lineTo(ax - dx * k * 0.6, ay - k); ctx.lineTo(ax - dx * k * 0.6, ay + k); }
+    else { ctx.moveTo(ax, ay + dy * k); ctx.lineTo(ax - k, ay - dy * k * 0.6); ctx.lineTo(ax + k, ay - dy * k * 0.6); }
+    ctx.fill();
+  };
+  arrow(-1, 0); arrow(1, 0); arrow(0, -1); arrow(0, 1);
+  if (touch.padId !== null) {
+    const kx = p.cx + Math.max(-1, Math.min(1, touch.vx)) * p.r * 0.5, ky = p.cy + Math.max(-1, Math.min(1, touch.vy)) * p.r * 0.5;
+    ctx.fillStyle = 'rgba(255,210,63,.25)'; ctx.beginPath(); ctx.arc(kx, ky, p.r * 0.3, 0, Math.PI * 2); ctx.fill();
+  }
+  const btn = (b, flash, dir) => {
+    ctx.fillStyle = flash > 0 ? 'rgba(255,210,63,.75)' : 'rgba(176,80,44,.55)';
+    ctx.beginPath(); ctx.arc(b.cx, b.cy, b.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,190,150,.5)'; ctx.lineWidth = 2; ctx.stroke();
+    // pick + arrow glyph
+    const k = b.r * 0.42; ctx.strokeStyle = '#fff3e6'; ctx.lineWidth = Math.max(2, b.r * 0.1); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(b.cx - dir * k * 0.2, b.cy - k); ctx.lineTo(b.cx + dir * k * 0.9, b.cy + k * 0.8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(b.cx - dir * k * 0.9, b.cy - k * 0.55); ctx.quadraticCurveTo(b.cx + dir * k * 0.2, b.cy - k * 1.4, b.cx + dir * k * 0.6, b.cy - k * 0.4); ctx.stroke();
+    ctx.fillStyle = '#fff3e6'; ctx.beginPath();
+    ctx.moveTo(b.cx + dir * k * 1.25, b.cy + k * 1.05); ctx.lineTo(b.cx + dir * k * 0.55, b.cy + k * 1.05); ctx.lineTo(b.cx + dir * k * 1.15, b.cy + k * 0.35); ctx.fill();
+  };
+  btn(L.digL, touch.flashL, -1); btn(L.digR, touch.flashR, 1);
+  const q = L.pause; ctx.fillStyle = 'rgba(40,52,84,.6)'; ctx.beginPath(); ctx.arc(q.cx, q.cy, q.r, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#c7d0e4'; R(q.cx - q.r * 0.35, q.cy - q.r * 0.4, q.r * 0.24, q.r * 0.8, '#c7d0e4'); R(q.cx + q.r * 0.11, q.cy - q.r * 0.4, q.r * 0.24, q.r * 0.8, '#c7d0e4');
+  ctx.restore();
+}
+function wrap(text, maxW) {
+  const words = text.split(' '), lines = []; let cur = '';
+  for (const w of words) { const tr = cur ? cur + ' ' + w : w; if (ctx.measureText(tr).width > maxW && cur) { lines.push(cur); cur = w; } else cur = tr; }
+  if (cur) lines.push(cur); return lines;
+}
+function drawBanner() {
+  if (!g) return;
+  let a = 0, title = '', hint = '';
+  if (g.phase === 'ready') { a = 1; title = banner.title; hint = banner.hint || 'Move or dig to begin.'; }
+  else if (g.phase === 'won') { a = 1; title = 'Vault cleared!'; hint = ''; }
+  else if (g.phase === 'dying') { a = Math.min(1, (1.6 - g.phaseT) * 2); title = g.deathWhy === 'buried' ? 'Buried!' : 'Caught!'; hint = lives > 0 ? `${lives} ${lives === 1 ? 'life' : 'lives'} left` : 'Last life gone…'; }
+  else if (banner && banner.t < 2.5 && banner.hint === undefined) a = 0;
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a;
+  const bw = Math.min(L.fw * 0.86, 560), fs = Math.max(15, Math.min(24, L.s * 0.9));
+  ctx.font = `600 ${Math.round(fs * 0.72)}px system-ui,sans-serif`;
+  const lines = hint ? wrap(hint, bw - 32) : [];
+  const bh = fs * 1.9 + lines.length * fs * 0.98 + 12;
+  const bx = L.fx + (L.fw - bw) / 2, by = L.fy + L.fh * 0.5 - bh / 2;
+  ctx.fillStyle = 'rgba(8,11,22,.86)'; ctx.strokeStyle = '#3a4870'; ctx.lineWidth = 2;
+  roundRect(bx, by, bw, bh, 12); ctx.fill(); ctx.stroke();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.font = `800 ${Math.round(fs)}px system-ui,sans-serif`; ctx.fillStyle = '#ffd23f'; ctx.fillText(title, bx + bw / 2, by + 12);
+  ctx.font = `600 ${Math.round(fs * 0.72)}px system-ui,sans-serif`; ctx.fillStyle = '#c7d0e4';
+  lines.forEach((l, i) => ctx.fillText(l, bx + bw / 2, by + 12 + fs * 1.5 + i * fs * 0.98));
+  ctx.restore();
+}
+function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function drawAttract(t) {
+  // gentle drifting gold behind the menu
+  ctx.fillStyle = '#0d1428'; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 26; i++) {
+    const x = ((i * 137.5) % W), y = (H + 40 - ((t * (14 + (i % 5) * 6) + i * 61) % (H + 80)));
+    ctx.fillStyle = `rgba(242,194,48,${0.12 + (i % 4) * 0.05})`; ctx.fillRect(x, y, 10 + (i % 3) * 4, 5 + (i % 3) * 2);
+  }
+}
+
+showTitle(); armBack();
+requestAnimationFrame(frame);
+
+</script>
+</body>
+</html>

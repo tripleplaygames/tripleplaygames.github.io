@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Triple Play</title>
+<meta name="theme-color" content="#0d0f1e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  :root { --bg:#0d0f1e; --panel:#161a30; --ink:#f3f1ea; --dim:#9aa0bd; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--bg); color:var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { min-height:100vh; padding: max(20px, env(safe-area-inset-top)) 18px 40px; }
+  header { text-align:center; margin: 8px auto 28px; max-width:900px; }
+  .logo { display:flex; justify-content:center; gap:8px; margin-bottom:14px; }
+  .logo span { width:46px; height:20px; border-radius:4px;
+    box-shadow: inset 0 -4px 0 rgba(0,0,0,.25), inset 0 3px 0 rgba(255,255,255,.25); }
+  h1 { margin:0; font-size: clamp(2.2rem, 8vw, 3.6rem); letter-spacing:.06em; font-weight:800; }
+  .tag { color:var(--dim); margin-top:6px; font-size:1.05rem; }
+  main { max-width:900px; margin:0 auto; }
+  .shelf { margin-bottom:30px; }
+  .shelf h2 { font-size:1.15rem; letter-spacing:.08em; text-transform:uppercase;
+    margin:0 0 12px; padding-bottom:8px; border-bottom:3px solid var(--c); color:var(--c); }
+  .row { display:grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap:14px; }
+  a.game { display:block; text-decoration:none; color:var(--ink); background:var(--panel);
+    border-radius:12px; padding:18px 18px 16px; border-left:8px solid var(--c);
+    box-shadow: 0 4px 0 rgba(0,0,0,.35); transition: transform .08s; }
+  a.game:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.35); }
+  a.game:hover { filter: brightness(1.12); }
+  .game h3 { margin:0 0 6px; font-size:1.45rem; }
+  .game p { margin:0; color:var(--dim); line-height:1.4; }
+  .game .hint { margin-top:10px; font-size:.85rem; color:var(--c); }
+  .empty { color:var(--dim); font-style:italic; padding:14px 4px; }
+  footer { text-align:center; color:var(--dim); font-size:.85rem; margin-top:40px; }
+  #err { display:none; color:#ff8a80; text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <span style="background:#ff5a4e"></span><span style="background:#4ea8ff"></span><span style="background:#5ad17a"></span>
+  </div>
+  <h1>TRIPLE PLAY</h1>
+  <div class="tag">Games made at home, by people you know.</div>
+</header>
+<main id="shelves"></main>
+<p id="err">The game list didn't load. Check your connection and try again.</p>
+<footer>A family arcade.</footer>
+
+<script>
+fetch('games.json', {cache:'no-cache'})
+  .then(r => r.json())
+  .then(data => {
+    const host = document.getElementById('shelves');
+    for (const shelf of data.shelves) {
+      const sec = document.createElement('section');
+      sec.className = 'shelf';
+      sec.style.setProperty('--c', shelf.color || '#ffffff');
+      const h = document.createElement('h2'); h.textContent = shelf.name; sec.appendChild(h);
+      const row = document.createElement('div'); row.className = 'row';
+      if (!shelf.games || !shelf.games.length) {
+        const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'Coming soon…';
+        row.appendChild(e);
+      }
+      for (const g of shelf.games || []) {
+        const a = document.createElement('a'); a.className = 'game'; a.href = g.path;
+        a.style.setProperty('--c', g.color || shelf.color || '#ffffff');
+        const t = document.createElement('h3'); t.textContent = g.title;
+        const p = document.createElement('p'); p.textContent = g.blurb || '';
+        a.append(t, p);
+        if (g.orientation) {
+          const o = document.createElement('div'); o.className = 'hint';
+          o.textContent = g.orientation === 'landscape' ? '↻ Turn your phone sideways' : '↕ Hold your phone upright';
+          a.appendChild(o);
+        }
+        row.appendChild(a);
+      }
+      sec.appendChild(row); host.appendChild(sec);
+    }
+  })
+  .catch(() => { document.getElementById('err').style.display = 'block'; });
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
