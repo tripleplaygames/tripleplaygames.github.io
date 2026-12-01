@@ -21,7 +21,7 @@
       ]
     },
     {
-      "name": "Patrick's Shelf",
+      "name": "Digital Spellcaster's Shelf",
       "color": "#4ea8ff",
       "games": []
     },
@@ -29,6 +29,18 @@
       "name": "David's Shelf",
       "color": "#5ad17a",
       "games": []
+    },
+    {
+      "name": "Chris's Shelf",
+      "color": "#c08cff",
+      "games": [
+        {
+          "title": "Birdsong Cards",
+          "path": "birdsong/",
+          "blurb": "Learn 101 birds by their songs. Made by Donna, for Chris.",
+          "color": "#c08cff"
+        }
+      ]
     }
   ]
 }
