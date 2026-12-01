@@ -23,7 +23,14 @@
     {
       "name": "Digital Spellcaster's Shelf",
       "color": "#4ea8ff",
-      "games": []
+      "games": [
+        {
+          "title": "Retro Snake",
+          "path": "snake/",
+          "blurb": "Classic snake with mazes, themes, skins and music.",
+          "color": "#4ea8ff"
+        }
+      ]
     },
     {
       "name": "David's Shelf",
