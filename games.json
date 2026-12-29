@@ -12,11 +12,11 @@
           "orientation": "portrait"
         },
         {
-          "title": "Delve",
-          "path": "delve/",
-          "blurb": "Grab the gold, dig traps for the Wardens, climb out alive.",
-          "color": "#f2b632",
-          "orientation": "landscape"
+          "title": "Word Foundry",
+          "path": "word-foundry/",
+          "blurb": "Fuse word parts. Blow things up. Learn words by accident.",
+          "color": "#ff9a3d",
+          "orientation": "portrait"
         }
       ]
     },
